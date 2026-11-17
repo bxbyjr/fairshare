@@ -549,6 +549,7 @@ async function showApp(navigateToGroupId) {
         setTimeout(() => { prefetchAppHandoff(); }, 3000);
     }
     initContactsSortPrefs();
+    if (typeof maybeShowWelcomeGreeting === 'function') setTimeout(maybeShowWelcomeGreeting, 700);
 
     if (!navigateToGroupId) {
         const storedNav = localStorage.getItem('fairshare_notification_nav');
