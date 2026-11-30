@@ -10,12 +10,23 @@
     <script>
     // On invite links (?meet= / ?invite=), take the banner off so a new guest
     // joins on the web first instead of being sent to the App Store.
+    // Otherwise, if this browser holds a fresh one-time app sign-in link
+    // (saved by js/auth.js), put it in the banner so "Open" logs them in.
     (function () {
         var p = new URLSearchParams(location.search);
+        var m = document.querySelector('meta[name="apple-itunes-app"]');
+        if (!m) return;
         if (p.has('meet') || p.has('invite')) {
-            var m = document.querySelector('meta[name="apple-itunes-app"]');
-            if (m) m.remove();
+            m.remove();
+            return;
         }
+        try {
+            var saved = JSON.parse(localStorage.getItem('union_app_handoff') || 'null');
+            if (saved && saved.link && (Date.now() - saved.at) < 45 * 60 * 1000
+                    && /^https:\/\/union42\.net\/\?handoff=/.test(saved.link)) {
+                m.setAttribute('content', 'app-id=6762217370, app-argument=' + saved.link);
+            }
+        } catch (e) {}
     })();
     </script>
     <script>
@@ -83,6 +94,11 @@
     <!-- Invite banner (shown when arriving via invite link) -->
     <div id="inviteBanner" class="hidden" style="background:linear-gradient(135deg,#e3f0f8,#d4e8f5);border-radius:8px;padding:1rem;margin-bottom:1.5rem;border-left:4px solid var(--primary-color);">
         <div id="inviteBannerText" style="font-size:0.9rem;color:var(--accent-color);line-height:1.5;"></div>
+    </div>
+
+    <!-- App only: sign in with the one-time link copied on union42.net. -->
+    <div id="authHandoffBox" class="auth-handoff hidden">
+        <button type="button" class="btn btn-secondary auth-handoff-btn" onclick="continueFromWeb()">Joined on the web? Continue</button>
     </div>
 
     <div class="auth-tabs">
@@ -210,8 +226,24 @@
 <div id="appScreen" class="hidden">
     <div class="main-content">
 
-        <!-- ===== CONTACTS VIEW (default) ===== -->
-        <div id="contactsScreen">
+        <!-- ===== MAP VIEW (default home) ===== -->
+        <!-- Full-screen map between the header and the bottom bar (js/map-home.js). -->
+        <div id="mapScreen" class="hidden">
+            <div id="mapHomeMap" class="map-home-map" aria-label="Map of people sharing their location with you, and offerings"></div>
+            <div class="map-home-chips offer-chips" data-offering-filter role="group" aria-label="Show"></div>
+            <div id="mapHomeHint" class="map-home-hint hidden" role="status"></div>
+            <button type="button" id="mapHomeLocateBtn" class="map-home-locate" onclick="mapHomeLocateMe()" aria-label="Show where I am" title="Show where I am"><i data-lucide="locate-fixed" aria-hidden="true"></i></button>
+            <div id="mapHomeCard" class="map-home-card hidden" role="dialog" aria-live="polite"></div>
+        </div>
+
+        <!-- ===== FEED VIEW ===== -->
+        <!-- Same things as the map, newest first (js/feed.js). -->
+        <div id="feedScreen" class="hidden"><div class="feed-chips offer-chips" data-offering-filter role="group" aria-label="Show"></div>
+            <div id="feedContent"></div>
+        </div>
+
+        <!-- ===== CONTACTS VIEW ===== -->
+        <div id="contactsScreen" class="hidden">
             <div class="contacts-toolbar">
                 <div class="contacts-search-wrap">
                     <i class="contacts-search-icon" data-lucide="search" aria-hidden="true"></i>
@@ -251,6 +283,8 @@
                     </div>
                 </div>
             </div>
+            <!-- Conversations with people who aren't contacts (about offerings) -->
+            <section id="otherConversations" class="other-convos hidden" aria-label="Messages from people who aren't your contacts"></section>
             <div class="contacts-list-wrap">
                 <div id="contactsListContent">
                     <p style="color:var(--dark-gray);text-align:center;padding:2rem;">Loading…</p>
@@ -294,11 +328,11 @@
                     <button class="tab-btn" data-tab="members" onclick="switchTab('members')">
                         <span class="tab-icon"><i data-lucide="users" aria-hidden="true"></i></span><span class="tab-label"> Members</span>
                     </button>
-                    <button class="tab-btn" data-tab="board" onclick="switchTab('board')">
-                        <span class="tab-icon"><i data-lucide="layout-grid" aria-hidden="true"></i></span><span class="tab-label"> Board</span>
-                    </button>
                     <button class="tab-btn" data-tab="governance" onclick="switchTab('governance')">
                         <span class="tab-icon"><i data-lucide="landmark" aria-hidden="true"></i></span><span class="tab-label"> Governance</span>
+                    </button>
+                    <button class="tab-btn" data-tab="commons" onclick="switchTab('commons')">
+                        <span class="tab-icon"><i data-lucide="library" aria-hidden="true"></i></span><span class="tab-label"> Commons</span>
                     </button>
                     <button class="tab-btn" data-tab="chat" onclick="switchTab('chat')">
                         <span class="tab-icon"><i data-lucide="messages-square" aria-hidden="true"></i></span><span class="tab-label"> Chat</span>
@@ -355,12 +389,20 @@
 
     <!-- ===== BOTTOM BAR ===== -->
     <div class="bottom-bar" id="bottomBar">
-        <button type="button" class="bottom-bar-btn active" data-view="contacts" onclick="navigateTo('contacts')" aria-label="Contacts">
-            <i class="bottom-bar-lucide" data-lucide="user-round" aria-hidden="true"></i>
-            <span class="bottom-bar-label">Contacts</span>
+        <button type="button" class="bottom-bar-btn active" data-view="map" onclick="navigateTo('map')" aria-label="Map">
+            <i class="bottom-bar-lucide" data-lucide="map" aria-hidden="true"></i>
+            <span class="bottom-bar-label">Map</span>
+        </button>
+        <button type="button" class="bottom-bar-btn" data-view="feed" onclick="navigateTo('feed')" aria-label="Feed">
+            <i class="bottom-bar-lucide" data-lucide="newspaper" aria-hidden="true"></i>
+            <span class="bottom-bar-label">Feed</span>
         </button>
         <button type="button" class="bottom-bar-btn bottom-bar-btn-center" id="unionButton" onclick="openUnionFan()" aria-label="Union" aria-haspopup="menu" aria-controls="unionFan">
             <span class="bottom-bar-handshake"><i data-lucide="heart-handshake" aria-hidden="true"></i></span>
+        </button>
+        <button type="button" class="bottom-bar-btn" data-view="contacts" onclick="navigateTo('contacts')" aria-label="Contacts">
+            <i class="bottom-bar-lucide" data-lucide="user-round" aria-hidden="true"></i>
+            <span class="bottom-bar-label">Contacts</span>
         </button>
         <button type="button" class="bottom-bar-btn" data-view="groups" onclick="navigateTo('groups')" aria-label="Groups">
             <i class="bottom-bar-lucide" data-lucide="users-round" aria-hidden="true"></i>
@@ -387,25 +429,34 @@
 </div>
 
 <!-- ===== MEET / QR CONTACT EXCHANGE OVERLAY ===== -->
-<!-- ===== UNION FAN (Pay / Request / Connect) ===== -->
+<!-- ===== UNION FAN (Offer / Pay / Request / Connect) ===== -->
+<!-- Four equal bubbles in a cross around Connect: Offer on top, Pay and
+     Request at the sides, the Union button (close) below. -->
 <div id="unionFan" class="union-fan hidden" aria-hidden="true">
     <div class="union-fan-scrim" onclick="closeUnionFan()"></div>
     <div class="union-fan-items" role="menu" aria-label="Union actions">
-        <div class="ufi" style="--tx:-96px;--ty:-116px;--d:0ms">
+        <div class="ufi" style="--tx:-116px;--ty:-116px;--d:0ms">
             <button type="button" class="ubub pay" role="menuitem" aria-label="Pay" onclick="unionFanPick('pay')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
             <span class="ulab" aria-hidden="true">Pay</span>
         </div>
-        <div class="ufi" style="--tx:96px;--ty:-116px;--d:35ms">
+        <div class="ufi" style="--tx:116px;--ty:-116px;--d:35ms">
             <button type="button" class="ubub req" role="menuitem" aria-label="Request" onclick="unionFanPick('request')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
             <span class="ulab" aria-hidden="true">Request</span>
         </div>
-        <div class="ufi small" style="--tx:0px;--ty:-212px;--d:90ms">
+        <div class="ufi" style="--tx:0px;--ty:-116px;--d:60ms">
             <button type="button" class="ubub con" role="menuitem" aria-label="Connect" onclick="unionFanPick('connect')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.5-3 2.8-4.6 5.5-4.6s5 1.6 5.5 4.6"/><path d="M18 8v6M15 11h6"/></svg></button>
             <span class="ulab" aria-hidden="true">Connect</span>
+        </div>
+        <div class="ufi" style="--tx:0px;--ty:-232px;--d:90ms">
+            <button type="button" class="ubub offer" role="menuitem" aria-label="Offer" onclick="unionFanPick('offer')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+            <span class="ulab" aria-hidden="true">Offer</span>
         </div>
     </div>
     <button type="button" class="union-fan-close" onclick="closeUnionFan()" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 </div>
+
+<!-- ===== OFFER (new offering / edit), filled by js/offerings.js ===== -->
+<div id="offerScreen" class="offer-screen hidden" role="dialog" aria-modal="true" aria-labelledby="offerTitle" aria-hidden="true"></div>
 
 <!-- ===== PAY / REQUEST FLOW ===== -->
 <div id="payOverlay" class="pay-overlay hidden">
@@ -516,7 +567,7 @@
 </div>
 
 <!-- ===== MODAL CONTAINER ===== -->
-<div id="modalOverlay" class="modal-overlay hidden" onmousedown="this._d=(event.target===this)" ontouchstart="this._d=(event.target===this)" onclick="if(this._d&&event.target===this&&!document.getElementById('modalBody').classList.contains('bd-keep'))closeModal();this._d=false">
+<div id="modalOverlay" class="modal-overlay hidden" onmousedown="this._d=(event.target===this)" ontouchstart="this._d=(event.target===this)" onclick="if(this._d&&event.target===this)closeModal();this._d=false">
     <div class="modal" id="modalBody">
         <!-- Populated dynamically per modal type -->
     </div>
@@ -550,12 +601,12 @@
 <script src="js/transactions.js"></script>
 <script src="js/delegation.js"></script>
 <script src="js/members.js"></script>
+    <script src="js/removal-votes.js"></script>
 <script src="js/candidates.js"></script>
 <script src="js/stats.js"></script>
 <script src="js/constitution.js"></script>
 <script src="js/groups.js"></script>
 <script src="js/tabs.js"></script>
-<script src="js/board.js"></script>
 <script src="js/modals.js"></script>
 <script src="js/create-group.js"></script>
 <script src="js/sponsor.js"></script>
@@ -570,6 +621,9 @@
 <script src="js/nearby.js"></script>
 <script src="js/location-sharing.js"></script>
 <script src="js/contacts.js"></script>
+<script src="js/offerings.js"></script>
+<script src="js/map-home.js"></script>
+<script src="js/feed.js"></script>
 <script src="js/chat-images.js"></script>
     <script src="js/contact-details.js"></script>
     <script src="js/contact-intro.js"></script>

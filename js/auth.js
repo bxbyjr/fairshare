@@ -33,6 +33,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (platform === 'ios' || (platform === 'web' && isAppleDeviceWeb())) {
         document.body.classList.add('oauth-apple-on');
     }
+    // In the app, offer "Continue from the web" on the login screens.
+    if (platform !== 'web') {
+        document.getElementById('authHandoffBox')?.classList.remove('hidden');
+    }
 });
 
 // Web visitor on an iPhone, iPad or Mac: Sign in with Apple is the natural
@@ -470,8 +474,8 @@ async function logout() {
     }
     // Stop nearby location tracking
     stopNearbyTracking();
-    // Stop location sharing updates
-    stopLocationSharingUpdates();
+    // Stop location sharing updates (and the native uploader)
+    stopLocationSharingUpdates({ signingOut: true });
     unsubscribeFromLocationShares();
     stopContactLocationsRefresh();
     // Reset client state
@@ -539,6 +543,11 @@ async function showApp(navigateToGroupId) {
     document.getElementById('appScreen').classList.remove('hidden');
     document.getElementById('userDisplay').textContent = APP_NAME;
     setHeaderAvatar(currentProfile?.profile_image_url || null);
+    // iPhone/iPad web: get the app sign-in link ready early so it's there the
+    // moment they tap "Get the app" (the server can be slow to wake up).
+    if (!IS_NATIVE && typeof isIOSWeb === 'function' && isIOSWeb()) {
+        setTimeout(() => { prefetchAppHandoff(); }, 3000);
+    }
     initContactsSortPrefs();
     if (typeof maybeShowWelcomeGreeting === 'function') setTimeout(maybeShowWelcomeGreeting, 700);
 
@@ -572,10 +581,15 @@ async function showApp(navigateToGroupId) {
         }
         if (resumeDmContactId) {
             navigateTo('directMessage', resumeDmContactId);
+            directMessageReturnView = 'contactDetails';
         } else if (resumeContactId) {
             navigateTo('contactDetails', resumeContactId);
         } else {
-            navigateTo('contacts');
+            navigateTo('map');
+            // The contact list used to load here because Contacts was the first
+            // screen. Nearby alerts, Connect, sharing and push handling all read
+            // it, so keep loading it in the background.
+            loadAndRenderContactList().catch(e => console.warn('background contact load failed:', e));
         }
     }
 
@@ -613,7 +627,6 @@ async function showApp(navigateToGroupId) {
         }
         await checkPendingGroupInvitations();
         await checkPendingSuggestedPictures();
-        checkAndStartNearbyTracking();
         // Populate locationSharesOutbound/Inbound from the DB before deciding
         // whether to start the native location pipeline. Without this, a user
         // who has an existing outbound share from a prior session would never
@@ -622,6 +635,9 @@ async function showApp(navigateToGroupId) {
         // loadLocationShares() as a side effect).
         try { await loadLocationShares(); } catch (e) { console.warn('loadLocationShares at login failed:', e); }
         try { await claimUnownedLocationSharesForThisDevice(); } catch (e) { console.warn('claim location shares at login failed:', e); }
+        // After shares are loaded: nearby may start the native uploader, which
+        // must not run on this device while another device owns a share.
+        checkAndStartNearbyTracking();
         checkAndStartLocationSharing();
         subscribeToLocationShares();
         // Fetch current positions of anyone sharing with us and wire up the
@@ -1027,10 +1043,27 @@ const handledAppLinks = new Set();
 // works once and expires in about an hour. On the app's first launch we read
 // the clipboard once (iOS asks "Allow Paste") and, if the link is there, sign
 // them straight in, so they skip the login screen.
-const APP_HANDOFF_CACHE_MS = 30 * 60 * 1000;
+// Links last about an hour on the server; reuse one for 45 minutes so the
+// clipboard copy and the Smart App Banner always carry the same, still-valid
+// link (minting a new one cancels the previous one).
+const APP_HANDOFF_CACHE_MS = 45 * 60 * 1000;
+const APP_HANDOFF_STORAGE_KEY = 'union_app_handoff';
 let appHandoffLink = null;
 let appHandoffFetchedAt = 0;
 let appHandoffInFlight = null;
+
+// Smart App Banner: when the app is installed the banner says "Open" and hands
+// the app this URL, so the same sign-in link logs them in from the banner too.
+function setSmartBannerHandoff(link) {
+    const meta = document.querySelector('meta[name="apple-itunes-app"]');
+    if (meta && link) meta.setAttribute('content', `app-id=6762217370, app-argument=${link}`);
+}
+
+function clearStoredAppHandoff() {
+    appHandoffLink = null;
+    appHandoffFetchedAt = 0;
+    try { localStorage.removeItem(APP_HANDOFF_STORAGE_KEY); } catch (_) { /* ignore */ }
+}
 
 // Web only: get a sign-in link ready ahead of the tap (the copy itself has to
 // happen inside the tap, so the link must already be here by then).
@@ -1039,6 +1072,17 @@ function prefetchAppHandoff() {
     if (appHandoffLink && (Date.now() - appHandoffFetchedAt) < APP_HANDOFF_CACHE_MS) {
         return Promise.resolve(appHandoffLink);
     }
+    // Reuse the link saved on this browser for this account, if still fresh.
+    try {
+        const saved = JSON.parse(localStorage.getItem(APP_HANDOFF_STORAGE_KEY) || 'null');
+        if (saved && saved.userId === currentUser.id && saved.link
+                && (Date.now() - saved.at) < APP_HANDOFF_CACHE_MS) {
+            appHandoffLink = saved.link;
+            appHandoffFetchedAt = saved.at;
+            setSmartBannerHandoff(appHandoffLink);
+            return Promise.resolve(appHandoffLink);
+        }
+    } catch (_) { /* ignore */ }
     if (appHandoffInFlight) return appHandoffInFlight;
     appHandoffInFlight = (async () => {
         try {
@@ -1054,6 +1098,12 @@ function prefetchAppHandoff() {
             if (!body?.token_hash) return null;
             appHandoffLink = `${PUBLIC_APP_ORIGIN}/?handoff=${encodeURIComponent(body.token_hash)}`;
             appHandoffFetchedAt = Date.now();
+            try {
+                localStorage.setItem(APP_HANDOFF_STORAGE_KEY, JSON.stringify({
+                    userId: currentUser.id, link: appHandoffLink, at: appHandoffFetchedAt,
+                }));
+            } catch (_) { /* ignore */ }
+            setSmartBannerHandoff(appHandoffLink);
             return appHandoffLink;
         } catch (e) {
             console.warn('[handoff] could not prepare app sign-in:', e);
@@ -1065,15 +1115,77 @@ function prefetchAppHandoff() {
     return appHandoffInFlight;
 }
 
+// iPhone / iPad in a browser (iPadOS reports itself as a Mac with touch).
+function isIOSWeb() {
+    const ua = navigator.userAgent || '';
+    return /iPhone|iPod|iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
 // Web only, from a tap: copy the sign-in link (if ready) and open the App Store.
+// On iPhone/iPad we wait for the copy to finish before leaving the page:
+// switching to the App Store right away can cut the copy off, which left the
+// clipboard empty in testing. On computers there's no app to hand off to, so
+// we just open the App Store page in a new tab.
 function openAppStoreWithHandoff(event) {
     if (event) event.preventDefault();
+    if (!isIOSWeb() || !navigator.clipboard) {
+        window.open(APP_STORE_URL, '_blank', 'noopener');
+        return;
+    }
+    let left = false;
+    const goToStore = () => {
+        if (left) return;
+        left = true;
+        window.location.href = APP_STORE_URL;
+    };
     try {
-        if (appHandoffLink && navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(appHandoffLink).catch(() => {});
+        if (appHandoffLink && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(appHandoffLink).then(goToStore, goToStore);
+        } else if (navigator.clipboard.write && typeof ClipboardItem !== 'undefined') {
+            // The link is still on its way (the server can take a few seconds
+            // to wake up). Safari lets us hand the clipboard a promise during
+            // the tap and fills it in when the link arrives. If it never
+            // arrives, the write fails and their clipboard is left alone.
+            const linkBlob = prefetchAppHandoff().then((link) => {
+                if (!link) throw new Error('no sign-in link');
+                return new Blob([link], { type: 'text/plain' });
+            });
+            navigator.clipboard.write([new ClipboardItem({ 'text/plain': linkBlob })]).then(goToStore, goToStore);
+        } else {
+            goToStore();
+            return;
         }
-    } catch (_) { /* best effort; they can still log in normally */ }
-    window.open(APP_STORE_URL, '_blank', 'noopener');
+    } catch (_) {
+        goToStore();
+        return;
+    }
+    setTimeout(goToStore, 5000);
+}
+
+// App only, from a tap on "Continue from the web": same as the automatic
+// first-launch check, but on demand and with feedback.
+async function continueFromWeb() {
+    const Clipboard = window.Capacitor?.Plugins?.Clipboard;
+    if (!Clipboard || typeof Clipboard.read !== 'function') return;
+    let text = '';
+    try {
+        text = (await Clipboard.read())?.value || '';
+    } catch (_) { /* nothing to paste, or paste not allowed */ }
+    const tokenHash = extractHandoffToken(text);
+    if (tokenHash) {
+        const ok = await signInWithHandoff(tokenHash);
+        try { await Clipboard.write({ string: '' }); } catch (_) { /* ignore */ }
+        if (!ok) {
+            showToast('That sign-in link has expired. Log in the same way you joined on the web.', 'error');
+        }
+        return;
+    }
+    const meetToken = extractMeetToken(text);
+    if (meetToken) {
+        await useInviteToken(meetToken);
+        return;
+    }
+    showToast('Nothing to continue yet. On union42.net, tap Get the iPhone app, then come back here.', 'info');
 }
 
 function extractHandoffToken(text) {

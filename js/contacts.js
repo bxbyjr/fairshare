@@ -578,6 +578,8 @@ function bindContactActionEvents(content) {
     content.dataset.contactActionBound = '1';
 }
 
+let _contactsCascadeStart = 0;
+
 function renderContactRows(rows) {
     const content = document.getElementById('contactsListContent');
     if (!content) return;
@@ -595,6 +597,12 @@ function renderContactRows(rows) {
     bindContactActionEvents(content);
     bindContactDragSort(content);
     if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+    // First time the list is actually on screen, the rows cascade in. Later
+    // renders (search, sort, refresh) fall outside the cascade and do nothing.
+    if (content.offsetParent !== null) {
+        if (!_contactsCascadeStart) _contactsCascadeStart = performance.now();
+        playListCascade(content, '.contact-row', _contactsCascadeStart);
+    }
 }
 
 function renderContactsForCurrentQuery() {
@@ -1724,13 +1732,15 @@ async function openNewContactSelfieOverlay(contactId, contactName) {
 }
 
 // Chat and other features open the same overlay with a custom Use handler.
-async function openCameraOverlay({ banner, context, onUse }) {
+// facingMode 'environment' starts on the rear camera (offerings photograph
+// things, not people); the flip button still switches.
+async function openCameraOverlay({ banner, context, onUse, facingMode }) {
     cameraOverlayMode = 'chatPhoto';
     cameraOverlayContext = context || null;
     cameraOverlayOnUse = typeof onUse === 'function' ? onUse : null;
     contactSelfieId = null;
     newContactSelfieId = null;
-    await _openCameraOverlay(banner || 'Send a photo');
+    await _openCameraOverlay(banner || 'Send a photo', facingMode === 'environment' ? 'environment' : 'user');
 }
 
 function _resetSelfieOverlayUi() {
@@ -1793,18 +1803,18 @@ function _showSelfieReviewUi(canvas) {
     _updateCameraMirrorClasses();
 }
 
-async function _openCameraOverlay(bannerText) {
+async function _openCameraOverlay(bannerText, facingMode = 'user') {
     const overlay = document.getElementById('newContactSelfieOverlay');
     const banner = document.getElementById('newContactSelfieBanner');
     const video = document.getElementById('newContactSelfieVideo');
     if (!overlay || !video) return;
     if (banner) banner.textContent = bannerText;
-    cameraFacingMode = 'user';
+    cameraFacingMode = facingMode;
     _resetSelfieOverlayUi();
     overlay.classList.remove('hidden');
     if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
     try {
-        await _startSelfieCamera('user');
+        await _startSelfieCamera(facingMode);
         if (cameraOverlayMode === 'contactSelfie') {
             await unlockNativeOrientationForSelfiePreview();
         }
@@ -2035,7 +2045,7 @@ function getGPSLocation(options) {
     const maxAgeMs = (options && Number.isFinite(options.maxAgeMs))
         ? options.maxAgeMs
         : NATIVE_GPS_CACHE_MAX_AGE_MS;
-    if (IS_NATIVE && NATIVE_PLATFORM !== 'android') {
+    if (typeof hasNativeBackgroundLocation === 'function' && hasNativeBackgroundLocation()) {
         if (
             nativeLocationLastPosition &&
             (Date.now() - nativeLocationLastAt) < maxAgeMs
@@ -2181,11 +2191,12 @@ async function saveOutboundProfileShareForContact(contactId, wantPhone, wantEmai
         const emailFirst = wantEmail && newlyShared.includes('email');
         const phoneUpdate = wantPhone && !phoneFirst && String(phone || '') !== String(prevSharedPhone || '');
         const emailUpdate = wantEmail && !emailFirst && String(email || '') !== String(prevSharedEmail || '');
+        const shareState = { phoneFirst, phoneUpdate, emailFirst, emailUpdate };
         const sharePushBody = buildInboundShareEmailPhonePushBody(
             currentProfile?.display_name || 'Someone',
-            { phoneFirst, phoneUpdate, emailFirst, emailUpdate }
+            shareState
         );
-        if (sharePushBody) sendInboundShareEmailPhonePush(contactId, sharePushBody);
+        if (sharePushBody) sendInboundShareEmailPhonePush(contactId, shareState);
 
         const row = (contactsLoadedRows || []).find(r => r.contact?.contact_id === contactId);
         if (row) {

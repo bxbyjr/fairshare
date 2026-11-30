@@ -242,6 +242,7 @@ function showModal(type) {
                 ${modalCloseX('cancelShareLocationDialog()')}
                 <h3>Share your location with ${esc(shareLocationContactName || 'contact')}</h3>
                 <p style="font-size:0.9rem;color:var(--dark-gray);margin-bottom:1rem;">How long do you want to share?</p>
+                ${IS_NATIVE && NATIVE_PLATFORM === 'android' ? `<p style="font-size:0.85rem;color:var(--dark-gray);margin-bottom:1rem;">Union collects location data to share your live location with this contact, even when the app is closed or not in use. Sharing stops when the time you pick runs out or you turn it off.</p>` : ''}
                 <div class="choice-list">
                     <div class="choice-item"><button type="button" class="btn btn-outline choice-button" onclick="shareLocationDurationChoice(${LOCATION_DURATIONS.HOUR_MS})">For an Hour</button></div>
                     <div class="choice-item"><button type="button" class="btn btn-outline choice-button" onclick="shareLocationDurationChoice(${LOCATION_DURATIONS.DAY_MS})">For a Day</button></div>
@@ -380,13 +381,12 @@ function closeModal(_options = {}) {
     vouchWithContactName = '';
     if (typeof _pendingReportTarget !== 'undefined') _pendingReportTarget = null;
     stopSuggestPicStream();
+    playModalCloseGhost(document.getElementById('modalOverlay'));
     document.getElementById('modalOverlay').classList.add('hidden');
     document.getElementById('modalBody').classList.remove('modal-wide');
     document.getElementById('modalBody').classList.remove('share-modal');
     document.getElementById('modalBody').classList.remove('beta-ios-modal');
     document.getElementById('modalBody').classList.remove('welcome-modal');
-    document.getElementById('modalBody').classList.remove('bd-sheet');
-    document.getElementById('modalBody').classList.remove('bd-keep');
     if (closingShareInfo && welcomeChainActive) {
         welcomeChainActive = false;
         setTimeout(showGetAppStep, 300);
@@ -610,11 +610,12 @@ async function submitSponsorShareInfoDialog() {
         const emailFirst = wantEmail && newlyShared.includes('email');
         const phoneUpdate = wantPhone && !phoneFirst && String(sharedPhone || '') !== String(prior?.shared_phone || '');
         const emailUpdate = wantEmail && !emailFirst && String(sharedEmail || '') !== String(prior?.shared_email || '');
+        const sponsorShareState = { phoneFirst, phoneUpdate, emailFirst, emailUpdate };
         const sponsorSharePushBody = buildInboundShareEmailPhonePushBody(
             currentProfile?.display_name || 'Someone',
-            { phoneFirst, phoneUpdate, emailFirst, emailUpdate }
+            sponsorShareState
         );
-        if (sponsorSharePushBody) sendInboundShareEmailPhonePush(cid, sponsorSharePushBody);
+        if (sponsorSharePushBody) sendInboundShareEmailPhonePush(cid, sponsorShareState);
 
         const row = (contactsLoadedRows || []).find(r => r.contact?.contact_id === cid);
         if (row) {
@@ -1058,18 +1059,11 @@ document.addEventListener('keydown', (e) => {
 function maybeShowWelcomeGreeting() {
     try {
         if (!currentUser) return;
-        // ?preview=welcome shows the first-open pieces to any account, for review.
-        const preview = /[?&]preview=welcome/.test(location.search);
         const key = `fairshare_welcomed_${currentUser.id}`;
-        if (!preview) {
-            if (localStorage.getItem(key)) return;
-            const created = currentProfile?.created_at ? new Date(currentProfile.created_at) : null;
-            if (created && Date.now() - created.getTime() > 14 * 864e5) { localStorage.setItem(key, '1'); return; }   // not new, don't greet
-            localStorage.setItem(key, '1');
-        } else {
-            welcomeSponsorName = 'Philip';
-            setTimeout(() => { showModal('welcomeName'); setTimeout(() => document.getElementById('welcomeNameInput')?.focus(), 50); }, 3800);
-        }
+        if (localStorage.getItem(key)) return;
+        const created = currentProfile?.created_at ? new Date(currentProfile.created_at) : null;
+        if (created && Date.now() - created.getTime() > 14 * 864e5) { localStorage.setItem(key, '1'); return; }   // not new, don't greet
+        localStorage.setItem(key, '1');
         const dn = (currentProfile?.display_name || '').trim();
         const emailLocal = String(currentUser?.email || '').split('@')[0];
         const first = dn && dn !== emailLocal ? dn.split(/\s+/)[0] : '';

@@ -9,7 +9,14 @@ const INBOUND_LOCATION_POLL_MS = APP_TIMING.INBOUND_LOCATION_POLL_MS;
 const EARTH_RADIUS_MI = 3958.8;
 const FEET_PER_MILE = 5280;
 const LOCATION_UPLOAD_FUNCTION_URL = SUPABASE_URL + '/functions/v1/location-upload';
+// On-demand refresh (Find My style): opening a sharer's details asks their
+// phone for a fresh fix when the one we have is older than this. Matches the
+// server's freshness check and rate limit in request_location_refresh.
+const LOCATION_REFRESH_STALE_MS = APP_TIMING.MINUTE_MS;
+// How long the viewer shows "Locating…" waiting for the sharer's phone to answer.
+const LOCATION_REFRESH_WAIT_MS = 30 * 1000;
 let contactLocationsCache = {}; // contact_id -> { lat, lng }
+const contactLocationRefreshRequests = {}; // contact_id -> { requestedAt, timer }
 let nativeLocationStatusWarningLastAt = 0;
 
 function getLocationSharingInstanceId() {
@@ -97,11 +104,9 @@ async function shareLocationWithContact(contactId, duration) {
         }).then(({ error: nErr }) => {
             if (nErr) console.warn('location share notification error:', nErr);
         });
-        db.rpc('send_push_to_users', {
-            p_user_ids: [contactId],
-            p_actor_id: currentUser.id,
-            p_title: APP_NAME,
-            p_body: msg
+        // The server writes the push text and checks the share exists.
+        db.rpc('notify_location_share_started', {
+            p_contact_id: contactId
         }).then(({ error: pErr }) => {
             if (pErr) console.warn('location share push error:', pErr);
         });
@@ -178,13 +183,64 @@ function dispatchLocationSharesChanged() {
 }
 
 function canReclaimLocationShareOwnership() {
-    return IS_NATIVE && NATIVE_PLATFORM !== 'android';
+    return hasNativeBackgroundLocation();
 }
 
-// iOS uploads from the native plugin (passive wakes, no polling). Web and
-// Android have no native uploader yet, so they poll while the app is open.
+// The iOS and Android apps upload from the native BackgroundLocation plugin
+// (passive wakes, no polling). The web has no native uploader, so it polls
+// while the page is open. An Android build from before the plugin existed
+// falls back to polling too.
 function hasNativeBackgroundLocation() {
-    return IS_NATIVE && NATIVE_PLATFORM !== 'android';
+    if (!IS_NATIVE) return false;
+    if (NATIVE_PLATFORM !== 'android') return true;
+    try {
+        return !!(window.Capacitor.isPluginAvailable && window.Capacitor.isPluginAvailable('BackgroundLocation'));
+    } catch (_) {
+        return false;
+    }
+}
+
+// True when another device owns one of our active outbound shares. Only that
+// device may upload while sharing, so this one must not run its own uploader.
+function hasActiveLocationShareOnOtherDevice() {
+    const now = Date.now();
+    return Object.values(locationSharesOutbound || {}).some(s =>
+        !isLocationShareOwnedByThisDevice(s) &&
+        (s.expires_at === null || new Date(s.expires_at).getTime() > now)
+    );
+}
+
+// The native uploader runs for location sharing and for "Notify if nearby":
+// nearby alerts are checked on the server whenever user_locations changes,
+// so the phone has to keep uploading while the app is in the background.
+function wantsNativeBackgroundLocation() {
+    if (!currentUser || !hasNativeBackgroundLocation()) return false;
+    if (hasAnyActiveLocationShares()) return true;
+    return typeof hasAnyNearbyContacts === 'function' && hasAnyNearbyContacts() &&
+        !hasActiveLocationShareOnOtherDevice();
+}
+
+function stopNativeBackgroundLocation() {
+    if (!hasNativeBackgroundLocation()) return;
+    try {
+        const plugin = Capacitor.Plugins.BackgroundLocation;
+        if (plugin) {
+            plugin.stop().catch(err => console.warn('[location-sharing] plugin.stop rejected:', err));
+        }
+    } catch (e) {
+        console.warn('Native BackgroundLocation stop failed:', e);
+    }
+}
+
+// Starts or stops the native uploader to match current shares and nearby
+// preferences. Starting again is safe: it refreshes the upload grant.
+function syncNativeBackgroundLocation() {
+    if (!hasNativeBackgroundLocation()) return;
+    if (wantsNativeBackgroundLocation()) {
+        startNativeLocationSharing();
+    } else {
+        stopNativeBackgroundLocation();
+    }
 }
 
 function checkAndStartLocationSharing() {
@@ -265,7 +321,7 @@ async function getNativeLocationSharingConfig() {
 }
 
 async function startNativeLocationSharing() {
-    if (!IS_NATIVE || NATIVE_PLATFORM === 'android') return;
+    if (!hasNativeBackgroundLocation()) return;
     try {
         const plugin = Capacitor.Plugins.BackgroundLocation;
         if (!plugin) {
@@ -295,7 +351,7 @@ async function startNativeLocationSharing() {
 }
 
 function refreshNativeLocationSharingAuth() {
-    if (!IS_NATIVE || !hasAnyActiveLocationShares()) return;
+    if (!wantsNativeBackgroundLocation()) return;
     startNativeLocationSharing();
 }
 
@@ -360,13 +416,13 @@ async function logLocationSharingDiagnostics(context) {
     if (anyInstanceMismatch) {
         console.warn(prefix, label, 'source_instance_id does not match this device — uploads may be rejected by RLS.');
     }
-    // iOS only uploads after movement or app open, so an old row is expected there.
+    // The native apps only upload after movement or app open, so an old row is expected there.
     if (!hasNativeBackgroundLocation() && ownLocation?._ageMinutes != null &&
         ownLocation._ageMinutes >= 5 && hasAnyActiveLocationShares()) {
         console.warn(prefix, label, 'user_locations.updated_at is', ownLocation._ageMinutes, 'min old while sharing is active.');
     }
 
-    if (IS_NATIVE && NATIVE_PLATFORM !== 'android') {
+    if (hasNativeBackgroundLocation()) {
         try {
             const plugin = Capacitor.Plugins.BackgroundLocation;
             if (plugin && typeof plugin.getStatus === 'function') {
@@ -411,7 +467,9 @@ function maybeWarnNativeLocationSharingStatus(status) {
 
     let message = '';
     if (status.authorizationStatus && status.authorizationStatus !== 'authorizedAlways') {
-        message = 'Background sharing needs Location set to Always in iOS Settings.';
+        message = NATIVE_PLATFORM === 'android'
+            ? 'Background location needs Location set to "Allow all the time" in Android Settings.'
+            : 'Background location needs Location set to Always in iOS Settings.';
     } else if (status.allowsBackgroundLocationUpdates === false) {
         message = 'Background location is not active yet. Keep Union open briefly, then try again.';
     } else if (status.hasSupabaseConfig === false || status.hasUploadGrant === false) {
@@ -426,7 +484,9 @@ function maybeWarnNativeLocationSharingStatus(status) {
     }
 }
 
-function stopLocationSharingUpdates() {
+// Pass { signingOut: true } on sign-out so the native uploader stops even
+// though contact rows (and their nearby flags) may still be in memory.
+function stopLocationSharingUpdates(options = {}) {
     locationSharingActive = false;
     if (locationSharingInterval) {
         clearInterval(locationSharingInterval);
@@ -434,17 +494,11 @@ function stopLocationSharingUpdates() {
     }
     stopShareRemainingTimer();
 
-    // Always disable native background uploads when sharing stops. One-shot GPS
-    // lookups can restart Core Location later without keeping uploads armed.
-    if (IS_NATIVE && NATIVE_PLATFORM !== 'android') {
-        try {
-            const plugin = Capacitor.Plugins.BackgroundLocation;
-            if (plugin) {
-                plugin.stop().catch(err => console.warn('[location-sharing] plugin.stop rejected:', err));
-            }
-        } catch (e) {
-            console.warn('Native BackgroundLocation stop failed:', e);
-        }
+    // Disable native background uploads when sharing stops, unless "Notify if
+    // nearby" still needs them. One-shot GPS lookups can restart Core Location
+    // later without keeping uploads armed.
+    if (options.signingOut || !wantsNativeBackgroundLocation()) {
+        stopNativeBackgroundLocation();
     }
 }
 
@@ -477,6 +531,7 @@ async function sendSharingLocationUpdate(lat, lng) {
                 lat: lat,
                 lng: lng,
                 updated_at: new Date().toISOString(),
+                location_label: null,
                 ...getLocationSharingSourceMetadata()
             }, { onConflict: 'user_id' });
         if (error) {
@@ -814,6 +869,7 @@ function formatDistance(miles, options = {}) {
 function addContactLocationTileLayer(map) {
     return L.tileLayer(APP_MAP.TILE_URL, {
         maxZoom: APP_MAP.MAX_ZOOM,
+        maxNativeZoom: APP_MAP.MAX_NATIVE_ZOOM,
         subdomains: APP_MAP.TILE_SUBDOMAINS
     }).addTo(map);
 }
@@ -849,6 +905,63 @@ async function loadContactLocations() {
     } catch (e) {
         console.error('loadContactLocations error:', e);
     }
+}
+
+function dispatchContactLocationsLoaded() {
+    try {
+        window.dispatchEvent(new CustomEvent('union:contactLocationsLoaded'));
+    } catch (_) { /* best effort */ }
+}
+
+function isContactLocationStale(contactId) {
+    const updatedAt = contactLocationsCache[contactId]?.updated_at;
+    if (!updatedAt) return true;
+    return (Date.now() - new Date(updatedAt).getTime()) >= LOCATION_REFRESH_STALE_MS;
+}
+
+/**
+ * Ask a sharer's phone for a fresh fix, like opening a person in Find My. The
+ * server rate-limits and sends a silent push; the new position arrives through
+ * the normal Realtime / poll path. No-op if the location is already fresh.
+ */
+async function requestContactLocationRefresh(contactId) {
+    if (!currentUser || !contactId || !locationSharesInbound[contactId]) return;
+    if (!isContactLocationStale(contactId)) return;
+    if (isContactLocationRefreshPending(contactId)) return;
+
+    const entry = { requestedAt: Date.now(), timer: null };
+    contactLocationRefreshRequests[contactId] = entry;
+    entry.timer = setTimeout(() => {
+        if (contactLocationRefreshRequests[contactId] !== entry) return;
+        delete contactLocationRefreshRequests[contactId];
+        dispatchContactLocationsLoaded();
+    }, LOCATION_REFRESH_WAIT_MS);
+    dispatchContactLocationsLoaded();
+
+    try {
+        const { data, error } = await db.rpc('request_location_refresh', { p_sharer_id: contactId });
+        if (error) throw error;
+        console.log('[location-sharing] refresh request', contactId, data);
+        // 'throttled' means a refresh is already on the way, so keep waiting.
+        if (data === 'sent' || data === 'throttled') return;
+    } catch (e) {
+        console.warn('[location-sharing] refresh request failed:', e);
+    }
+    clearContactLocationRefresh(contactId);
+}
+
+function clearContactLocationRefresh(contactId) {
+    const entry = contactLocationRefreshRequests[contactId];
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    delete contactLocationRefreshRequests[contactId];
+    dispatchContactLocationsLoaded();
+}
+
+/** True while we are waiting for a sharer's phone to answer a refresh request. */
+// Once a fresh fix arrives the location is no longer stale, which ends the wait.
+function isContactLocationRefreshPending(contactId) {
+    return !!contactLocationRefreshRequests[contactId] && isContactLocationStale(contactId);
 }
 
 function renderContactLocationMap(contactId) {

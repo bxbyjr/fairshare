@@ -12,9 +12,11 @@ async function switchTab(tabName) {
         if (typeof resetChatLayoutStyles === 'function') resetChatLayoutStyles();
     }
     if (tabName === 'constitution') tabName = 'governance'; // legacy tab id
+    const previousTab = activeTab;
     activeTab = tabName;
     document.querySelectorAll('.tab-btn').forEach(btn =>
         btn.classList.toggle('active', btn.dataset.tab === tabName));
+    updateTabThumb(true);
 
     // Hide activity log on chat tab (chat IS the live activity)
     const actLog = document.getElementById('activityLog');
@@ -29,6 +31,7 @@ async function switchTab(tabName) {
         activeTab = tabName;
         document.querySelectorAll('.tab-btn').forEach(btn =>
             btn.classList.toggle('active', btn.dataset.tab === tabName));
+        updateTabThumb(true);
     }
 
     switch (tabName) {
@@ -36,10 +39,15 @@ async function switchTab(tabName) {
         case 'members': await renderMembersTab(); break;
         case 'governance': await renderGovernanceTab(); break;
         case 'commons': await renderCommonsTab(); break;
-        case 'board': await renderBoardTab(); break;
         case 'chat': await renderChatTab(); break;
     }
     if (typeof refreshLucideIcons === 'function') refreshLucideIcons();
+    // New tab content fades and rises in. Not chat: its input bar is
+    // position:fixed and would jump while the card is transformed. Skipped if
+    // the user has already moved on to another tab while this one loaded.
+    if (tabName !== previousTab && tabName !== 'chat' && activeTab === tabName) {
+        playEnterAnimation(document.getElementById('tabContent'), 'screen-enter');
+    }
 }
 
 async function renderMoneyTab() {
@@ -103,6 +111,7 @@ async function renderMembersTab() {
             <span id="memberCountDisplay" style="font-size:0.9rem;color:var(--dark-gray);">Loading…</span>
             <button class="btn btn-primary btn-small" onclick="startSponsorMeet()">+ Sponsor</button>
         </div>
+        <div id="removalVotesContent" class="hidden"></div>
         <div id="myDelegationsContent"></div>
         <h4 style="color:var(--accent-color);margin-bottom:0.5rem;">Members</h4>
         <div id="membersListContent"><p style="color:var(--dark-gray);">Loading…</p></div>
@@ -110,7 +119,7 @@ async function renderMembersTab() {
         <div id="candidatesContent"><p style="color:var(--dark-gray);">Loading…</p></div>
     `;
 
-    await Promise.all([loadMembersList(), loadCandidatesList()]);
+    await Promise.all([loadMembersList(), loadCandidatesList(), loadRemovalVotes()]);
 }
 
 async function renderGovernanceTab() {
@@ -124,11 +133,6 @@ async function renderGovernanceTab() {
     `;
 
     await Promise.all([loadConstitutionContent(), loadStatsContent()]);
-    // Shared document (was its own Commons tab)
-    if (content && !document.getElementById('groupDocContent')) {
-        content.insertAdjacentHTML('beforeend', `<h4 style="color:var(--accent-color);margin:1.5rem 0 0.5rem;">Shared Document</h4><div id="groupDocContent"><p style="color:var(--dark-gray);">Loading…</p></div>`);
-        if (typeof loadGroupDocument === 'function') await loadGroupDocument();
-    }
 }
 
 async function renderCommonsTab() {

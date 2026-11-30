@@ -186,7 +186,8 @@ async function init() {
                     }
                 }, 0);
             } else if (event === 'SIGNED_OUT') {
-                try { stopLocationSharingUpdates(); } catch (_) { /* best effort */ }
+                if (typeof clearStoredAppHandoff === 'function') clearStoredAppHandoff();
+                try { stopLocationSharingUpdates({ signingOut: true }); } catch (_) { /* best effort */ }
                 if (typeof clearContactDetailResumeState === 'function') clearContactDetailResumeState();
                 if (typeof clearDirectMessageResumeState === 'function') clearDirectMessageResumeState();
                 pendingPostHandshakeSelfieContactId = null;
