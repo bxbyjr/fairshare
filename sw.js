@@ -146,11 +146,17 @@ self.addEventListener('fetch', event => {
   // Page loads always check the server for a fresh index.html (cheap when unchanged)
   // instead of reusing a copy the browser saved up to 10 minutes ago. That way a new
   // deploy shows up on the next reload. A redirect is passed back as a redirect.
+  // The app's own CSS and JS get the same treatment: GitHub Pages lets browsers keep
+  // them for 10 minutes, which is how someone could reload right after a deploy and
+  // still see the old styles. 'no-cache' revalidates with the server (304 when unchanged).
   const isPageLoad = event.request.mode === 'navigate' && event.request.method === 'GET';
+  const isOwnAsset = url.origin === self.location.origin && /\.(css|js)(\?|$)/.test(url.pathname + url.search);
   const networkRequest = isPageLoad
     ? fetch(event.request.url, { cache: 'no-cache', credentials: 'same-origin' })
         .then(response => response.redirected ? Response.redirect(response.url, 302) : response)
-    : fetch(event.request);
+    : isOwnAsset
+      ? fetch(event.request, { cache: 'no-cache' })
+      : fetch(event.request);
 
   // Network-first for everything else (HTML, CDN scripts, etc.)
   event.respondWith(
