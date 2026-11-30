@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fairshare-156c941';
+const CACHE_NAME = 'fairshare-ebbeef6';
 const APP_NAME = 'Union';
 
 // App shell files to pre-cache on install
