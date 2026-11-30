@@ -311,40 +311,63 @@ function getOfferingPosterLine(o) {
     return [o.is_mine ? 'Your offering' : o.known_as, o.place_label, getOfferingAge(o)].filter(Boolean).join(' · ');
 }
 
-/** The Map's card for one offering. */
+/** The Map's card for one offering: a compact row, so the map stays visible.
+ *  The cover photo is a thumbnail; tap it to see the photos full size. */
 function buildOfferingSheetHtml(o) {
     const id = escOfferAttr(o.id);
     const { title, rest } = splitOfferingDescription(o);
     const dist = getOfferingDistanceText(o);
+    const urls = getOfferingPhotoUrls(o);
+    const kind = (o.kinds && o.kinds[0]) || o.kind || 'lend';
+    const thumb = urls.length
+        ? `<button type="button" class="offer-sheet-thumb" onclick="offeringShowPhotos('${id}')" aria-label="See photos">
+                <img src="${escOfferAttr(urls[0])}" alt="" loading="lazy">
+                ${urls.length > 1 ? `<span class="offer-sheet-thumb-n">${urls.length}</span>` : ''}
+           </button>`
+        : `<span class="offer-sheet-thumb offer-noimg kind-${escOfferAttr(kind)}">${offeringIconSvg((OFFERING_KINDS[kind] || OFFERING_KINDS.lend).icon)}</span>`;
     const actions = o.is_mine ? `
             <button type="button" class="map-home-card-btn primary" onclick="offeringEdit('${id}')"><i data-lucide="pencil" aria-hidden="true"></i>Edit</button>
             <button type="button" class="map-home-card-btn" onclick="offeringClose('${id}')"><i data-lucide="check" aria-hidden="true"></i>${esc(getOfferingCloseLabel(o))}</button>`
         : `
             <button type="button" class="map-home-card-btn primary" onclick="offeringMessage('${id}')"><i data-lucide="message-circle" aria-hidden="true"></i>Message</button>
             <button type="button" class="map-home-card-btn" onclick="offeringDirections('${id}')"><i data-lucide="navigation" aria-hidden="true"></i>Directions</button>`;
+    const whoLine = [o.is_mine ? 'You' : (o.poster_name || 'Someone'), o.place_label, getOfferingAge(o)].filter(Boolean).join(' · ');
     return `
-        ${offeringPhotosHtml(o, 'offer-sheet-photo')}
         <div class="offer-sheet-body">
-            <div class="offer-sheet-top">
-                <span class="offer-kinds-row">${offeringKindPillHtml(o)}</span>
-                <span class="offer-sheet-price">${esc(getOfferingPriceLine(o))}</span>
-                <button type="button" class="map-home-card-close" onclick="closeMapHomeCard()" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
-            </div>
-            ${title ? `<div class="offer-sheet-title">${esc(title)}</div>` : `<div class="offer-sheet-title">${esc(getOfferingTitle(o))}</div>`}
-            ${rest ? `<div class="offer-sheet-text">${esc(rest)}</div>` : ''}
-            <div class="offer-sheet-poster">
-                ${offeringPosterAvatarHtml(o, 'offer-sheet-avatar')}
-                <div class="offer-sheet-who">
-                    <b>${esc(o.is_mine ? 'You' : (o.poster_name || 'Someone'))}</b>
-                    <span>${esc(getOfferingPosterLine(o))}</span>
+            <div class="offer-sheet-main">
+                ${thumb}
+                <div class="offer-sheet-info">
+                    <div class="offer-sheet-top">
+                        <span class="offer-kinds-row">${offeringKindPillHtml(o)}</span>
+                        <span class="offer-sheet-price">${esc(getOfferingPriceLine(o))}</span>
+                    </div>
+                    <div class="offer-sheet-title">${esc(title || getOfferingTitle(o))}</div>
+                    ${rest ? `<div class="offer-sheet-text">${esc(rest)}</div>` : ''}
+                    <div class="offer-sheet-who">
+                        ${offeringPosterAvatarHtml(o, 'offer-sheet-avatar')}
+                        <span>${esc(whoLine)}</span>
+                        ${dist ? `<b class="offer-sheet-dist">${esc(dist)}</b>` : ''}
+                    </div>
                 </div>
-                ${dist ? `<span class="offer-sheet-dist">${esc(dist)}</span>` : ''}
+                <button type="button" class="map-home-card-close" onclick="closeMapHomeCard()" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
             </div>
             <div class="map-home-card-actions">
                 ${actions}
                 <button type="button" class="map-home-card-btn icon" onclick="openOfferingMenu('${id}')" aria-label="More"><i data-lucide="ellipsis" aria-hidden="true"></i></button>
             </div>
         </div>`;
+}
+
+/** The photos of an offering, full size, from the Map card's thumbnail. */
+function offeringShowPhotos(id) {
+    const o = getOffering(id);
+    const urls = o ? getOfferingPhotoUrls(o) : [];
+    if (!urls.length) return;
+    if (typeof openLightbox === 'function') {
+        openLightbox(urls[0], '', getOfferingTitle(o));
+    } else {
+        window.open(urls[0], '_blank', 'noopener');
+    }
 }
 
 // ============================================================================
@@ -1062,7 +1085,7 @@ function renderOfferFoot() {
     if (!el || !d) return;
     el.textContent = d.kinds.has('gather') && d.startsAt
         ? 'Shown until a few hours after it starts, or until you end it.'
-        : 'Shown for 2 weeks, or until you mark it taken.';
+        : 'Shown for 2 weeks, or until you take it down.';
 }
 
 // ---- Price ---------------------------------------------------------------------
@@ -1218,16 +1241,25 @@ function applyOfferAudienceDefaults(d) {
     }
 }
 
-/** The Visible row: "Contacts, Oak Park Neighbors". */
+/** The Visible row: "Contacts, Oak Park Neighbors", or with many groups
+ *  "Contacts and all 14 groups" / "Contacts and 5 groups", so it fits on a line. */
 function renderOfferAudience() {
     const el = document.getElementById('offerVisibleVal');
     const d = offerDraft;
     if (!el || !d) return;
+    const groups = offerGroups.filter(g => d.groupIds.has(g.id));
     const names = [];
     if (d.toContacts) names.push('Contacts');
-    offerGroups.forEach(g => { if (d.groupIds.has(g.id)) names.push(g.name); });
-    el.textContent = names.join(', ') || 'Choose who';
-    el.classList.toggle('missing', !names.length);
+    let text;
+    if (groups.length <= 2) {
+        text = names.concat(groups.map(g => g.name)).join(', ');
+    } else {
+        const all = groups.length === offerGroups.length;
+        const g = `${all ? 'all ' : ''}${groups.length} groups`;
+        text = names.length ? `${names.join(', ')} and ${g}` : g[0].toUpperCase() + g.slice(1);
+    }
+    el.textContent = text || 'Choose who';
+    el.classList.toggle('missing', !text);
     if (offerDrawer === 'visible') renderOfferDrawerContent();
 }
 
