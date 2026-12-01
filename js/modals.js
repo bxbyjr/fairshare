@@ -1054,8 +1054,11 @@ document.addEventListener('keydown', (e) => {
     }
 });
 
-// --- Soft "Welcome to Union" the first time someone opens the app signed in.
-// One line, fades on its own. Keyed per user so it shows once per device.
+// --- Welcome page the first time a new member opens the app signed in.
+// Full screen, with floating cards, and you swipe it up to get into the app
+// (or tap "Swipe up to start", or press Enter). Only for accounts less than
+// two weeks old, once per device. If the invite's name step opens meanwhile,
+// it is waiting underneath when the page slides away.
 function maybeShowWelcomeGreeting() {
     try {
         if (!currentUser) return;
@@ -1064,16 +1067,94 @@ function maybeShowWelcomeGreeting() {
         const created = currentProfile?.created_at ? new Date(currentProfile.created_at) : null;
         if (created && Date.now() - created.getTime() > 14 * 864e5) { localStorage.setItem(key, '1'); return; }   // not new, don't greet
         localStorage.setItem(key, '1');
-        const dn = (currentProfile?.display_name || '').trim();
-        const emailLocal = String(currentUser?.email || '').split('@')[0];
-        const first = dn && dn !== emailLocal ? dn.split(/\s+/)[0] : '';
-        const el = document.createElement('div');
-        el.className = 'welcome-greet';
-        el.innerHTML = `<span class="wg-spark" aria-hidden="true">✦</span><span>Welcome to Union${first ? `, ${esc(first)}` : ''}</span>`;
-        document.body.appendChild(el);
-        requestAnimationFrame(() => el.classList.add('on'));
-        setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 600); }, 3200);
+        showWelcomeIntro();
     } catch (_) { /* never block the app over a greeting */ }
+}
+
+function welcomeFirstName() {
+    const dn = (currentProfile?.display_name || '').trim();
+    const emailLocal = String(currentUser?.email || '').split('@')[0];
+    return dn && dn !== emailLocal ? dn.split(/\s+/)[0] : '';
+}
+
+function showWelcomeIntro({ onDone } = {}) {
+    if (document.querySelector('.welcome-intro')) return;
+    const first = welcomeFirstName();
+    const el = document.createElement('div');
+    el.className = 'welcome-intro';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', 'Welcome to Union');
+    el.innerHTML = `
+        <div class="wi-wall" aria-hidden="true">
+            <div class="wi-card wi-event"><div class="wi-in"><div class="wi-date"><small>NOV</small><b>21</b></div><h4>Potluck on the roof</h4></div></div>
+            <div class="wi-card wi-receipt"><div class="wi-in"><div class="wi-h">THE VELVET TAVERN</div><div class="wi-av">PR</div><div class="wi-n">Philip Rosedale</div><div class="wi-li"><span>2x Beer</span><b>20</b></div><div class="wi-tot"><span>TOTAL</span><span>20 tokens</span></div><div class="wi-paid">PAID</div></div></div>
+            <div class="wi-card wi-vouch"><div class="wi-in"><div class="wi-pair"><span class="wi-av">KY</span><span class="wi-av">JP</span></div><div class="wi-t"><b>Kaliya</b> vouched for <b>June</b>. She’s in.</div></div></div>
+            <div class="wi-card wi-bal"><div class="wi-in"><small>SAN FRAN PEEPS</small><b>142</b><span>tokens · +2 every day</span></div></div>
+            <div class="wi-card wi-map"><div class="wi-in"><div class="wi-pin">4</div></div></div>
+        </div>
+        <div class="wi-copy">
+            <div class="wi-hello">Welcome${first ? `, ${esc(first)}` : ' to Union'}</div>
+            <h1>Your people,<br><span class="wi-grad">your currency.</span></h1>
+            <p>A group, a shared coin, and a way to help each other out.</p>
+            <button type="button" class="wi-swipe">
+                <span class="wi-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg></span>
+                <span>Swipe up to start</span>
+            </button>
+        </div>`;
+    document.body.appendChild(el);
+    document.body.classList.add('welcome-intro-open');
+    requestAnimationFrame(() => el.classList.add('on'));
+
+    let done = false;
+    const finish = () => {
+        if (done) return;
+        done = true;
+        el.style.transform = '';
+        el.classList.add('leaving');
+        document.removeEventListener('keydown', onKey);
+        setTimeout(() => {
+            el.remove();
+            document.body.classList.remove('welcome-intro-open');
+            if (typeof onDone === 'function') onDone();
+        }, 480);
+    };
+    const onKey = (e) => {
+        if (['Enter', ' ', 'ArrowUp', 'Escape'].includes(e.key)) { e.preventDefault(); finish(); }
+    };
+    document.addEventListener('keydown', onKey);
+    el.querySelector('.wi-swipe').addEventListener('click', finish);
+    // Trackpad or mouse wheel: a scroll down (content up) unlocks too.
+    el.addEventListener('wheel', (e) => { if (e.deltaY > 25) finish(); }, { passive: true });
+
+    // Drag: the page follows your finger up; let go past a quarter of the
+    // screen (or flick) and it slides away, otherwise it drops back.
+    let startY = null, lastY = 0, lastT = 0, vy = 0;
+    el.addEventListener('pointerdown', (e) => {
+        if (done) return;
+        startY = lastY = e.clientY; lastT = performance.now(); vy = 0;
+        el.classList.add('dragging');
+        try { el.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    el.addEventListener('pointermove', (e) => {
+        if (startY == null || done) return;
+        const now = performance.now();
+        vy = (e.clientY - lastY) / Math.max(1, now - lastT);   // px per ms, negative is up
+        lastY = e.clientY; lastT = now;
+        const dy = Math.min(0, e.clientY - startY);
+        el.style.transform = `translateY(${dy}px)`;
+        el.style.setProperty('--wi-pull', String(Math.min(1, -dy / (window.innerHeight * 0.35))));
+    });
+    const release = (e) => {
+        if (startY == null || done) return;
+        const dy = Math.min(0, e.clientY - startY);
+        startY = null;
+        el.classList.remove('dragging');
+        if (dy < -window.innerHeight * 0.22 || (dy < -30 && vy < -0.6)) finish();
+        else { el.style.transform = ''; el.style.setProperty('--wi-pull', '0'); }
+    };
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointercancel', release);
 }
 
 // --- Welcome steps for a new member who joined through an invite ---
