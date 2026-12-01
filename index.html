@@ -54,7 +54,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="styles.css?v=2">
+    <link rel="stylesheet" href="styles.css?v=719dba7">
 
     <script>window.BUILD_VERSION = '1.0.0';</script>
 </head>
@@ -422,6 +422,7 @@
     <button type="button" class="new-contact-selfie-flip" id="newContactSelfieFlipBtn" onclick="flipCameraOverlay()" title="Switch camera" aria-label="Switch camera"><i data-lucide="switch-camera" aria-hidden="true"></i></button>
     <button type="button" class="new-contact-selfie-flash hidden" id="newContactSelfieFlashBtn" onclick="toggleCameraFlash()" title="Flash" aria-label="Flash off" aria-pressed="false"><i data-lucide="zap-off" aria-hidden="true"></i></button>
     <button class="new-contact-selfie-skip" id="newContactSelfieSkipBtn" onclick="closeNewContactSelfieOverlay({navigate:true})"><i data-lucide="x" aria-hidden="true"></i></button>
+    <button type="button" class="new-contact-selfie-library hidden" id="newContactSelfieLibraryBtn" onclick="chooseFromLibraryInCameraOverlay()" title="Choose from library" aria-label="Choose from library"><i data-lucide="images" aria-hidden="true"></i></button>
     <button class="new-contact-selfie-capture" id="newContactSelfieCaptureBtn" onclick="captureContactSelfie()"><i data-lucide="camera" aria-hidden="true"></i></button>
     <div id="newContactSelfieReview" class="new-contact-selfie-review hidden">
         <button type="button" class="new-contact-selfie-retake" id="newContactSelfieRetakeBtn" onclick="retakeContactSelfie()">Retake</button>
@@ -576,7 +577,7 @@
 
 <!-- ===== EXTERNAL LIBRARIES ===== -->
 <script src="vendor/lucide.min.js"></script>
-<script src="js/lucide-refresh.js"></script>
+<script src="js/lucide-refresh.js?v=719dba7"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
@@ -584,56 +585,56 @@
 <script defer src="https://unpkg.com/globe.gl"></script>
 
 <!-- ===== APP MODULES ===== -->
-<script src="js/config.js"></script>
-<script src="js/app-orientation.js"></script>
-<script src="js/constants.js"></script>
-<script src="js/state.js"></script>
-<script src="js/demo-accounts.js"></script>
-<script src="js/utils.js"></script>
-<script src="js/db.js"></script>
-<script src="js/pay-api.js"></script>
-<script src="js/session.js"></script>
-<script src="js/auth.js"></script>
-<script src="js/profile.js"></script>
-<script src="js/avatars.js"></script>
-<script src="js/chat.js"></script>
-<script src="js/map-location.js"></script>
-<script src="js/direct-message.js"></script>
-<script src="js/transactions.js"></script>
-<script src="js/delegation.js"></script>
-<script src="js/members.js"></script>
-    <script src="js/removal-votes.js"></script>
-<script src="js/candidates.js"></script>
-<script src="js/stats.js"></script>
-<script src="js/constitution.js"></script>
-<script src="js/groups.js"></script>
-<script src="js/tabs.js"></script>
-<script src="js/modals.js"></script>
-<script src="js/create-group.js"></script>
-<script src="js/sponsor.js"></script>
-<script src="js/group-invitations.js"></script>
-<script src="js/send-currency.js"></script>
-<script src="js/vote.js"></script>
-<script src="js/realtime.js"></script>
-<script src="js/navigation.js"></script>
-<script src="js/globe.js"></script>
-<script src="js/meet.js"></script>
-<script src="js/pay.js"></script>
-<script src="js/nearby.js"></script>
-<script src="js/location-sharing.js"></script>
-<script src="js/contacts.js"></script>
-<script src="js/offerings.js"></script>
-<script src="js/map-home.js"></script>
-<script src="js/feed.js"></script>
-<script src="js/chat-images.js"></script>
-    <script src="js/contact-details.js"></script>
-    <script src="js/contact-intro.js"></script>
-    <script src="js/preferences.js"></script>
-<script src="js/web-of-trust.js"></script>
-<script src="js/safety.js"></script>
-<script src="js/push.js"></script>
-<script src="js/init.js"></script>
-<script src="js/boot.js"></script>
+<script src="js/config.js?v=719dba7"></script>
+<script src="js/app-orientation.js?v=719dba7"></script>
+<script src="js/constants.js?v=719dba7"></script>
+<script src="js/state.js?v=719dba7"></script>
+<script src="js/demo-accounts.js?v=719dba7"></script>
+<script src="js/utils.js?v=719dba7"></script>
+<script src="js/db.js?v=719dba7"></script>
+<script src="js/pay-api.js?v=719dba7"></script>
+<script src="js/session.js?v=719dba7"></script>
+<script src="js/auth.js?v=719dba7"></script>
+<script src="js/profile.js?v=719dba7"></script>
+<script src="js/avatars.js?v=719dba7"></script>
+<script src="js/chat.js?v=719dba7"></script>
+<script src="js/map-location.js?v=719dba7"></script>
+<script src="js/direct-message.js?v=719dba7"></script>
+<script src="js/transactions.js?v=719dba7"></script>
+<script src="js/delegation.js?v=719dba7"></script>
+<script src="js/members.js?v=719dba7"></script>
+    <script src="js/removal-votes.js?v=719dba7"></script>
+<script src="js/candidates.js?v=719dba7"></script>
+<script src="js/stats.js?v=719dba7"></script>
+<script src="js/constitution.js?v=719dba7"></script>
+<script src="js/groups.js?v=719dba7"></script>
+<script src="js/tabs.js?v=719dba7"></script>
+<script src="js/modals.js?v=719dba7"></script>
+<script src="js/create-group.js?v=719dba7"></script>
+<script src="js/sponsor.js?v=719dba7"></script>
+<script src="js/group-invitations.js?v=719dba7"></script>
+<script src="js/send-currency.js?v=719dba7"></script>
+<script src="js/vote.js?v=719dba7"></script>
+<script src="js/realtime.js?v=719dba7"></script>
+<script src="js/navigation.js?v=719dba7"></script>
+<script src="js/globe.js?v=719dba7"></script>
+<script src="js/meet.js?v=719dba7"></script>
+<script src="js/pay.js?v=719dba7"></script>
+<script src="js/nearby.js?v=719dba7"></script>
+<script src="js/location-sharing.js?v=719dba7"></script>
+<script src="js/contacts.js?v=719dba7"></script>
+<script src="js/offerings.js?v=719dba7"></script>
+<script src="js/map-home.js?v=719dba7"></script>
+<script src="js/feed.js?v=719dba7"></script>
+<script src="js/chat-images.js?v=719dba7"></script>
+    <script src="js/contact-details.js?v=719dba7"></script>
+    <script src="js/contact-intro.js?v=719dba7"></script>
+    <script src="js/preferences.js?v=719dba7"></script>
+<script src="js/web-of-trust.js?v=719dba7"></script>
+<script src="js/safety.js?v=719dba7"></script>
+<script src="js/push.js?v=719dba7"></script>
+<script src="js/init.js?v=719dba7"></script>
+<script src="js/boot.js?v=719dba7"></script>
 
 <!-- PWA: Register service worker (skipped inside Capacitor native shell) -->
 <script>

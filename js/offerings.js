@@ -650,7 +650,7 @@ function renderOfferPhotos({ scroll } = {}) {
         return;
     }
     const tiles = d.photos.map((p, i) => `
-        <div class="offer-photo-tile">
+        <div class="offer-photo-tile${p.justAdded ? ' pop-in' : ''}">
             <button type="button" class="offer-photo-open" onclick="openOfferPhotoMenu(${i})" aria-label="Photo ${i + 1}${i === 0 ? ', the cover' : ''}">
                 <img src="${escOfferAttr(p.preview || p.url)}" alt="">
             </button>
@@ -701,6 +701,7 @@ function openOfferCamera() {
     openCameraOverlay({
         banner: "Take a photo of what you're offering",
         facingMode: 'environment',
+        onLibrary: () => chooseOfferPhotosFromLibrary(),
         onUse: async (canvas) => {
             if (!offerDraft) return;
             addOfferPhoto(await canvasToChatFile(canvas));
@@ -743,8 +744,10 @@ function chooseOfferPhotosFromLibrary() {
 function addOfferPhoto(file) {
     const d = offerDraft;
     if (!d || !file || d.photos.length >= OFFERING_PHOTO_MAX) return;
-    d.photos.push({ file, preview: URL.createObjectURL(file) });
+    const photo = { file, preview: URL.createObjectURL(file), justAdded: true };
+    d.photos.push(photo);
     renderOfferPhotos({ scroll: 'end' });
+    photo.justAdded = false;
 }
 
 function removeOfferPhotoAt(i) {
@@ -1578,7 +1581,7 @@ async function postOffering() {
         // Make sure the filter doesn't hide what you just posted.
         if (!offeringMatchesFilter({ kinds })) setOfferingKindFilter('');
         await loadOfferings({ force: true });
-        if (typeof mapHomeShowOffering === 'function') mapHomeShowOffering(id);
+        if (typeof mapHomeShowOffering === 'function') mapHomeShowOffering(id, { justPosted: !editing });
     } catch (e) {
         // The save failed after the upload: those copies would be orphans.
         fresh.forEach(removeOfferingPhoto);

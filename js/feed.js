@@ -7,7 +7,11 @@
 
 function openFeed() {
     if (typeof initOfferingFilter === 'function') initOfferingFilter();
+    const startedAt = performance.now();
     renderFeed();
+    if (typeof playListCascade === 'function') {
+        playListCascade(document.getElementById('feedContent'), '.feed-near, .feed-offer', startedAt);
+    }
     ensureMapHomeProfiles().then(renderFeed);
     if (currentUser && typeof loadContactLocations === 'function') {
         loadContactLocations().catch(() => {});
