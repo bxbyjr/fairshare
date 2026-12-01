@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Demo: top-left button options</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--brand:#3a7ca5;--brand-d:#2d5f7d;--ink:#1a2433;--ink2:#5f6b76;--rule:#e3e8ed;--bg:#f2f4f6;--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.3,1.3,.5,1)}
+*{box-sizing:border-box} html,body{margin:0}
+body{font:15px/1.4 Inter,system-ui,sans-serif;color:var(--ink);background:#e9edf1;-webkit-font-smoothing:antialiased;padding:16px 16px 40px}
+h1{font-size:20px;margin:4px 0 4px;text-align:center}
+.sub{color:var(--ink2);text-align:center;margin:0 auto 14px;max-width:420px;font-size:14px}
+.pick{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:14px}
+.pick button{border:0;border-radius:999px;padding:8px 14px;font:inherit;font-weight:600;font-size:14px;background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08);cursor:pointer}
+.pick button.on{background:var(--ink);color:#fff}
+.pick button small{font-weight:700;color:#1f8a5b;margin-left:4px}
+.pick button.on small{color:#8ff0bf}
+.phone{position:relative;width:100%;max-width:380px;height:720px;margin:0 auto;border-radius:36px;overflow:hidden;background:var(--bg);box-shadow:0 20px 50px rgba(26,36,51,.22);border:8px solid #111}
+.hdr{position:absolute;left:0;right:0;top:0;height:76px;background:var(--brand);display:flex;align-items:center;justify-content:space-between;padding:22px 14px 0;color:#fff;z-index:5}
+.hdr .t{font-weight:700;font-size:17px;position:absolute;left:50%;transform:translateX(-50%);top:38px}
+.hbtn{position:relative;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.18);border:1.5px solid rgba(255,255,255,.35);display:grid;place-items:center;color:#fff;cursor:pointer;transition:transform .18s var(--spring)}
+.hbtn:active{transform:scale(.88)} .hbtn svg{width:20px;height:20px}
+.hbtn .dot{position:absolute;top:6px;right:7px;width:9px;height:9px;border-radius:50%;background:#ff5a5f;border:2px solid var(--brand)}
+.av{width:40px;height:40px;border-radius:50%;background:#f6d5c4;border:2px solid rgba(255,255,255,.7);display:grid;place-items:center;color:#8a4b2e;font-weight:700}
+.ghost{width:40px}
+.hdr.left .t{left:16px;transform:none;font-size:22px;font-weight:800;letter-spacing:-.02em;top:34px}
+.map{position:absolute;inset:76px 0 64px;background:#f4efe6;background-image:linear-gradient(rgba(255,255,255,.75) 2px,transparent 2px),linear-gradient(90deg,rgba(255,255,255,.75) 2px,transparent 2px);background-size:46px 46px}
+.road{position:absolute;background:#fbe9a6;border-radius:6px}
+.chips{position:absolute;top:88px;left:10px;display:flex;gap:6px;z-index:4}
+.chip{background:#fff;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)} .chip.on{background:#1f3b55;color:#fff}
+.pin{position:absolute;width:42px;height:42px;border-radius:12px;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.25);background:linear-gradient(135deg,#9fc5a8,#5e8c6a)}
+.pp{position:absolute;width:40px;height:40px;border-radius:50%;border:3px solid #fff;background:#c9b8e8;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.bar{position:absolute;left:0;right:0;bottom:0;height:64px;background:#fff;display:flex;justify-content:space-around;align-items:center;font-size:11px;color:var(--ink2);font-weight:600;z-index:5}
+.bar .u{width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,var(--brand),var(--brand-d));margin-top:-26px;box-shadow:0 6px 16px rgba(45,95,125,.4)}
+/* panels */
+.scrim{position:absolute;inset:0;background:rgba(15,25,35,.35);opacity:0;pointer-events:none;transition:opacity .25s;z-index:8}
+.panel{position:absolute;left:0;right:0;bottom:0;max-height:78%;background:#fff;border-radius:22px 22px 0 0;transform:translateY(105%);transition:transform .36s var(--spring);z-index:9;padding:8px 16px 20px;overflow:auto}
+.phone.open .scrim{opacity:1;pointer-events:auto} .phone.open .panel{transform:none}
+.grab{width:36px;height:5px;border-radius:3px;background:#d7dde4;margin:2px auto 10px}
+.panel h3{margin:0 0 10px;font-size:18px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--rule)} .row:last-child{border:0}
+.ic{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:700;font-size:13px}
+.row b{font-weight:600} .row .m{flex:1;min-width:0;font-size:14px} .row .m small{display:block;color:var(--ink2);font-size:12px}
+.amt{font-weight:700;font-size:14px} .amt.in{color:#1f8a5b} .amt.out{color:#c0392b}
+.search{display:flex;align-items:center;gap:8px;background:#f0f3f6;border-radius:12px;padding:11px 12px;color:var(--ink2);margin-bottom:12px}
+.search svg{width:18px;height:18px}
+.sec{font-size:11px;font-weight:700;letter-spacing:.08em;color:#8a96a3;margin:12px 0 2px}
+.note{max-width:420px;margin:16px auto 0;background:#fff;border-radius:16px;padding:14px 16px;font-size:14px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.note b{display:block;margin-bottom:4px}
+.note ul{margin:6px 0 0;padding-left:18px} .note li{margin:3px 0}
+.tap{position:absolute;left:12px;top:74px;z-index:6;background:#111;color:#fff;font-size:11px;font-weight:600;padding:4px 8px;border-radius:8px;animation:bob 1.6s ease-in-out infinite}
+.tap:before{content:'';position:absolute;top:-5px;left:16px;border:5px solid transparent;border-top:0;border-bottom-color:#111}
+@keyframes bob{50%{transform:translateY(3px)}}
+.phone.open .tap{display:none}
+.world{display:flex;gap:10px;margin-top:6px}
+.world div{flex:1;background:#f4f7fa;border-radius:12px;padding:10px;text-align:center;font-size:12px;color:var(--ink2)} .world b{display:block;font-size:20px;color:var(--ink)}
+</style>
+</head>
+<body>
+<h1>What should the top-left button be?</h1>
+<p class="sub">Today it opens the 3D globe. Pick an option, then tap the top-left button in the phone.</p>
+<div class="pick" id="pick">
+  <button data-o="activity" class="on">A · Activity <small>my pick</small></button>
+  <button data-o="search">B · Search</button>
+  <button data-o="none">C · Nothing</button>
+</div>
+
+<div class="phone" id="phone">
+  <div class="hdr" id="hdr">
+    <div id="left"></div>
+    <div class="t" id="title">Union</div>
+    <div class="av">JR</div>
+  </div>
+  <div class="tap" id="tap">Tap me</div>
+  <div class="map">
+    <div class="road" style="left:58%;top:0;bottom:0;width:22px;transform:rotate(-12deg)"></div>
+    <div class="road" style="left:0;right:0;top:46%;height:14px;transform:rotate(-8deg);background:#fff"></div>
+    <div class="pin" style="left:22%;top:58%"></div>
+    <div class="pp" style="left:40%;top:30%"></div>
+    <div class="pin" style="left:72%;top:66%;background:linear-gradient(135deg,#f3c27a,#d98b3a)"></div>
+  </div>
+  <div class="chips"><span class="chip on">All</span><span class="chip">Lend</span><span class="chip">Sell</span><span class="chip">Do</span><span class="chip">Gather</span></div>
+  <div class="bar"><span>Map</span><span>Feed</span><span class="u"></span><span>Contacts</span><span>Groups</span></div>
+  <div class="scrim" id="scrim"></div>
+  <div class="panel" id="panel"></div>
+</div>
+
+<div class="note" id="note"></div>
+
+<script>
+const icons = {
+  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>'
+};
+const ic = (bg, fg, t) => `<span class="ic" style="background:${bg};color:${fg}">${t}</span>`;
+const opts = {
+  activity: {
+    left: `<button class="hbtn" aria-label="Activity">${icons.bell}<span class="dot"></span></button>`,
+    panel: `<div class="grab"></div><h3>Activity</h3>
+      <div class="sec">TODAY</div>
+      <div class="row">${ic('#e3f6ec','#1f8a5b','KY')}<div class="m"><b>Kaliya</b> paid you<small>San Fran Peeps · 2m ago</small></div><span class="amt in">+20</span></div>
+      <div class="row">${ic('#fde2e4','#c2185b','PR')}<div class="m"><b>Philip</b> asked you for 5<small>Fairshare · 1h ago</small></div><span class="amt out">5</span></div>
+      <div class="row">${ic('#efe6fb','#6a3fb5','JP')}<div class="m"><b>June</b> joined San Fran Peeps<small>Vouched by Kaliya · 3h ago</small></div></div>
+      <div class="row">${ic('#fff1d6','#b0701a','MK')}<div class="m"><b>Mark</b> messaged about your Tower fan<small>Lend · 5h ago</small></div></div>
+      <div class="sec">THIS WEEK</div>
+      <div class="row">${ic('#e3f0f8','#2d5f7d','✓')}<div class="m">Vote passed: raise daily income to 3<small>CIMC · Tue</small></div></div>
+      <div class="row">${ic('#e3f6ec','#1f8a5b','BB')}<div class="m"><b>Bob</b> paid you<small>Burners · Mon</small></div><span class="amt in">+12</span></div>`,
+    note: `<b>A · Activity (my pick)</b>One place for everything that happened to you: payments in and out, requests, people joining, votes, and messages about your offerings. A red dot means something new.
+      <ul><li>Fits what Philip asked for earlier: making payments and transactions more visible.</li><li>The app already keeps each group's activity log, so this mostly gathers what's there.</li><li>The globe moves into your Profile as "Your world".</li></ul>`
+  },
+  search: {
+    left: `<button class="hbtn" aria-label="Search">${icons.search}</button>`,
+    panel: `<div class="grab"></div><div class="search">${icons.search}<span>Search people, groups, offerings</span></div>
+      <div class="sec">PEOPLE</div>
+      <div class="row">${ic('#fde2e4','#c2185b','PR')}<div class="m"><b>Philip Rosedale</b><small>Contact · 3 groups together</small></div></div>
+      <div class="sec">OFFERINGS</div>
+      <div class="row">${ic('#e3f6ec','#1f8a5b','🪜')}<div class="m"><b>Ladder</b><small>Lend · Free · 0.4 mi</small></div></div>
+      <div class="row">${ic('#fff1d6','#b0701a','🚲')}<div class="m"><b>Bike tune-up</b><small>Do · 10 per hour · 1.2 mi</small></div></div>
+      <div class="sec">GROUPS</div>
+      <div class="row">${ic('#e3f0f8','#2d5f7d','SF')}<div class="m"><b>San Fran Peeps</b><small>42 members</small></div></div>`,
+    note: `<b>B · Search</b>Find anyone or anything: "is someone lending a ladder?", a contact, or a group. Gets more useful as more people post offerings.
+      <ul><li>Simple to build with what the app already loads.</li><li>Doesn't solve "what happened while I was away?".</li></ul>`
+  },
+  none: {
+    left: `<span class="ghost"></span>`, left2: true,
+    panel: `<div class="grab"></div><h3>Your world</h3><p style="margin:0 0 6px;color:#5f6b76;font-size:14px">The globe and your trust numbers, now inside your Profile.</p>
+      <div class="world"><div><b>12</b>cities</div><div><b>4</b>sharing location</div><div><b>9</b>vouches</div></div>`,
+    note: `<b>C · Nothing</b>Drop the button and put "Union" on the left, like a lot of apps do. The cleanest option. The globe moves into your Profile (tap your photo top right).
+      <ul><li>Least work, nothing new to learn.</li><li>Leaves that corner unused.</li></ul>`
+  }
+};
+const phone = document.getElementById('phone');
+function show(o) {
+  const c = opts[o];
+  phone.classList.remove('open');
+  document.getElementById('left').innerHTML = c.left;
+  document.getElementById('hdr').classList.toggle('left', !!c.left2);
+  document.getElementById('panel').innerHTML = c.panel;
+  document.getElementById('note').innerHTML = c.note;
+  document.getElementById('tap').textContent = o === 'none' ? 'Tap your photo' : 'Tap me';
+  document.getElementById('tap').style.left = o === 'none' ? 'auto' : '12px';
+  document.getElementById('tap').style.right = o === 'none' ? '10px' : 'auto';
+  const b = document.querySelector('#left .hbtn'); if (b) b.onclick = () => phone.classList.add('open');
+  document.querySelector('.av').onclick = o === 'none' ? () => phone.classList.add('open') : null;
+  document.querySelectorAll('#pick button').forEach(x => x.classList.toggle('on', x.dataset.o === o));
+}
+document.getElementById('scrim').onclick = () => phone.classList.remove('open');
+document.querySelectorAll('#pick button').forEach(b => b.onclick = () => show(b.dataset.o));
+show('activity');
+</script>
+</body>
+</html>
