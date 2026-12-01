@@ -780,7 +780,8 @@ function renderOfferArrangeDrawer(content) {
         <p class="offer-arrange-hint">Drag to change the order. Tap a photo to make it the cover.</p>
         <div class="offer-arrange-grid" id="offerArrangeGrid"></div>`;
     const grid = document.getElementById('offerArrangeGrid');
-    const size = Math.floor((grid.clientWidth - OFFER_ARRANGE_GAP * (OFFER_ARRANGE_COLS - 1)) / OFFER_ARRANGE_COLS);
+    // Phone width gives about 110 px tiles; wider screens stop at 120 so it stays a small grid.
+    const size = Math.min(120, Math.floor((grid.clientWidth - OFFER_ARRANGE_GAP * (OFFER_ARRANGE_COLS - 1)) / OFFER_ARRANGE_COLS));
     const rows = Math.ceil(d.photos.length / OFFER_ARRANGE_COLS);
     grid.style.height = `${rows * size + (rows - 1) * OFFER_ARRANGE_GAP}px`;
     grid.innerHTML = d.photos.map((p, i) => `
