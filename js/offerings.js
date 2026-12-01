@@ -593,6 +593,7 @@ function openOfferDrawer(which) {
     requestAnimationFrame(() => {
         drawer.classList.add('open');
         if (which === 'where') createOfferWhereMap();
+        if (which === 'photos') renderOfferDrawerContent();   // now it has a real width
     });
 }
 
@@ -781,7 +782,9 @@ function renderOfferArrangeDrawer(content) {
         <div class="offer-arrange-grid" id="offerArrangeGrid"></div>`;
     const grid = document.getElementById('offerArrangeGrid');
     // Phone width gives about 110 px tiles; wider screens stop at 120 so it stays a small grid.
-    const size = Math.min(120, Math.floor((grid.clientWidth - OFFER_ARRANGE_GAP * (OFFER_ARRANGE_COLS - 1)) / OFFER_ARRANGE_COLS));
+    // The sheet may still be hidden on the first render, so fall back to the window.
+    const width = grid.clientWidth || Math.min(window.innerWidth, 600) - 32;
+    const size = Math.min(120, Math.floor((width - OFFER_ARRANGE_GAP * (OFFER_ARRANGE_COLS - 1)) / OFFER_ARRANGE_COLS));
     const rows = Math.ceil(d.photos.length / OFFER_ARRANGE_COLS);
     grid.style.height = `${rows * size + (rows - 1) * OFFER_ARRANGE_GAP}px`;
     grid.innerHTML = d.photos.map((p, i) => `
