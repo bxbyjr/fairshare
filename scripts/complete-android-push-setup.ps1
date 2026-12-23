@@ -20,15 +20,15 @@ if (Test-Path $googleServices) {
     try {
         $gs = Get-Content $googleServices -Raw | ConvertFrom-Json
         $pkg = $gs.client[0].client_info.android_client_info.package_name
-        if ($pkg -ne 'social.fairshare.union') {
-            Write-Host "[WARN] Package name is $pkg (expected social.fairshare.union)" -ForegroundColor Yellow
+        if ($pkg -ne 'net.union42.app') {
+            Write-Host "[WARN] Package name is $pkg (expected net.union42.app)" -ForegroundColor Yellow
         }
     } catch {
         Write-Host "[WARN] Could not parse google-services.json: $($_.Exception.Message)" -ForegroundColor Yellow
     }
 } else {
     Write-Host '[MISSING] android/app/google-services.json' -ForegroundColor Yellow
-    Write-Host '  Firebase Console -> Add Android app -> package social.fairshare.union' -ForegroundColor Gray
+    Write-Host '  Firebase Console -> Add Android app -> package net.union42.app' -ForegroundColor Gray
     Write-Host '  Download JSON to android/app/google-services.json (see google-services.json.example)' -ForegroundColor Gray
 }
 

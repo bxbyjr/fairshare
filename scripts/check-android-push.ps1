@@ -18,10 +18,10 @@ if (Test-Path $googleServices) {
     try {
         $json = Get-Content $googleServices -Raw | ConvertFrom-Json
         $pkg = $json.client[0].client_info.android_client_info.package_name
-        if ($pkg -eq 'social.fairshare.union') {
+        if ($pkg -eq 'net.union42.app') {
             Write-Host "  OK: package_name is $pkg" -ForegroundColor Green
         } else {
-            Write-Host "  WARN: package_name is '$pkg' (expected social.fairshare.union)" -ForegroundColor Yellow
+            Write-Host "  WARN: package_name is '$pkg' (expected net.union42.app)" -ForegroundColor Yellow
         }
     } catch {
         Write-Host "  WARN: could not parse google-services.json ($($_.Exception.Message))" -ForegroundColor Yellow

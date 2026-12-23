@@ -31,6 +31,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.Locale;
@@ -199,6 +200,23 @@ final class LocationSharingManager {
         if (!hasForegroundPermission()) return false;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return true;
         return granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION);
+    }
+
+    /**
+     * Whether this build's manifest includes "Allow all the time" at all.
+     * Requesting a permission that isn't declared makes Capacitor reject the
+     * call, which would stop sharing from starting.
+     */
+    boolean declaresBackgroundPermission() {
+        try {
+            String[] requested = context.getPackageManager()
+                .getPackageInfo(context.getPackageName(), PackageManager.GET_PERMISSIONS)
+                .requestedPermissions;
+            return requested != null
+                && Arrays.asList(requested).contains(Manifest.permission.ACCESS_BACKGROUND_LOCATION);
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
     }
 
     private boolean granted(String permission) {

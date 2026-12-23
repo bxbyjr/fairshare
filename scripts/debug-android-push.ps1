@@ -19,7 +19,7 @@ if ($Serial) { $adbArgs += '-s', $Serial }
 Write-Host '=== adb devices ===' -ForegroundColor Cyan
 & $adb @adbArgs devices
 
-$pkg = 'social.fairshare.union'
+$pkg = 'net.union42.app'
 Write-Host "`n=== Notification permission (Android 13+) ===" -ForegroundColor Cyan
 & $adb @adbArgs shell dumpsys package $pkg 2>$null | Select-String 'POST_NOTIFICATIONS|runtime permissions' -Context 0,3
 

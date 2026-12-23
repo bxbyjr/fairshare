@@ -133,7 +133,7 @@ stale in Studio: **Build → Clean Project**, then Run again.
 Android native push uses Firebase Cloud Messaging.
 
 1. Create an Android app in [Firebase Console](https://console.firebase.google.com/)
-   with package name `social.fairshare.union`.
+   with package name `net.union42.app`.
 2. Download `google-services.json`.
 3. Put it at `android/app/google-services.json` (see
    `android/app/google-services.json.example` for shape; do not commit the real
@@ -234,6 +234,18 @@ chat panel using `visualViewport` so layout does not fight `window.innerHeight`.
 If a specific device still glitches, try changing that attribute to
 `adjustResize` in `android/app/src/main/AndroidManifest.xml` and rebuild.
 
+## App ID
+
+The Play app ID is `net.union42.app` (`applicationId` in
+`android/app/build.gradle`). It is a new listing owned by the Union42 LLC Play
+account, replacing `social.fairshare.union`. Two things keep the old name on
+purpose: the Java package / Gradle `namespace`, which users never see, and
+`appId` in `capacitor.config.json`, which is the iOS bundle ID.
+
+Anything tied to the app ID has to match: `google-services.json`, the Android
+OAuth client in Google Cloud (app ID plus signing SHA-1), and
+`.well-known/assetlinks.json`.
+
 ## Release Build (Google Play)
 
 Use Play App Signing with a local upload key. Keep keystores and passwords out
@@ -273,6 +285,11 @@ Review and declare permissions already in
 Complete **Data safety** and content rating questionnaires before submitting.
 
 ## Background location sharing
+
+**Off in the first Play release.** `ACCESS_BACKGROUND_LOCATION` is not in the
+manifest, so Android only updates while the app is open and never asks for
+"Allow all the time". Add the permission back to turn the behavior below on
+again, and update the Location paragraph in `privacy.html` to match.
 
 Android matches the iOS "Find My-style" sharing: no continuous GPS and no
 foreground service notification. The code lives in

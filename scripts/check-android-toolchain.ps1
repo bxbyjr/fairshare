@@ -97,7 +97,7 @@ $googleServices = Join-Path $repoRoot 'android\app\google-services.json'
 Test-Tool 'google-services.json (FCM)' {
     if (Test-Path $googleServices) { return $googleServices }
     'not present (push registration disabled until added)'
-} 'Firebase Console -> add Android app social.fairshare.union -> download JSON' | Out-Null
+} 'Firebase Console -> add Android app net.union42.app -> download JSON' | Out-Null
 
 Write-Host ''
 if ($ok) {

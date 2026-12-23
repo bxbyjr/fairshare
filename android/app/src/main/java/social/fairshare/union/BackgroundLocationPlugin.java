@@ -87,7 +87,8 @@ public class BackgroundLocationPlugin extends Plugin {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
             && manager.hasForegroundPermission()
             && !manager.hasBackgroundPermission()
-            && !manager.hasAskedBackgroundPermission()) {
+            && !manager.hasAskedBackgroundPermission()
+            && manager.declaresBackgroundPermission()) {
             manager.setAskedBackgroundPermission(true);
             requestPermissionForAlias(BACKGROUND_LOCATION, call, "backgroundPermissionCallback");
             return;

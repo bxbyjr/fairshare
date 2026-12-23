@@ -1,4 +1,4 @@
-# Google Play release checklist for Union (social.fairshare.union).
+# Google Play release checklist for Union (net.union42.app).
 # Run when you are ready to ship; not required for local FCM testing.
 
 Write-Host 'Google Play release checklist' -ForegroundColor Cyan

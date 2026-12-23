@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Union</string>
     <string name="title_activity_main">Union</string>
-    <string name="package_name">social.fairshare.union</string>
-    <string name="custom_url_scheme">social.fairshare.union</string>
+    <string name="package_name">net.union42.app</string>
+    <string name="custom_url_scheme">net.union42.app</string>
     <string name="default_notification_channel_id">default</string>
 </resources>
